@@ -190,14 +190,7 @@ export default function CodeAnalysis() {
           }}
         >
           <div
-            class="editor-container"
-            style={{
-              width: "50%",
-              height: "540px",
-              marginLeft: 50,
-              position: "relative",
-              marginBottom: 150,
-            }}
+            className="workspace-editor"
           >
             <div
             className="language-c"
@@ -223,22 +216,9 @@ export default function CodeAnalysis() {
               ></LanguageSelector>
             </div>
             <div
-            className="editors-c"
-              style={{
-                position: "absolute",
-                left: 0,
-                right: 0,
-                top: 0,
-                bottom: 0,
-                height: "80vh",
-                width: "50vw",
-                fontSize: "20px",
-                marginTop: "8rem",
-              }}
+              className="workspace-editor-frame"
             >
               <Editor
-              className="editors-c"
-                
                 theme="vs-dark"
                 language={language}
                 onMount={handleEditorDidMount}

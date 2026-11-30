@@ -1,3 +1,4 @@
+import gzip
 import json
 import os
 import zlib
@@ -157,6 +158,23 @@ class AccountAndReportApiTests(APITestCase):
         self.assertIn(b"python3", payload)
         self.assertIn(b"print(1 + 1)", payload)
         self.assertEqual(provider_request.full_url, "https://tio.run/cgi-bin/run/api/")
+
+    @patch("account.views.urlopen")
+    def test_code_execution_reads_gzip_output(self, mocked_urlopen):
+        token = "1234567890abcdef"
+        output = f"{token}5\n{token}\nExit code: 0{token}".encode("utf-8")
+        mocked_urlopen.return_value.__enter__.return_value.read.return_value = (
+            gzip.compress(output)
+        )
+
+        response = self.client.post(
+            reverse("code_execution"),
+            {"language": "python", "code": "print(2 + 3)"},
+            format="json",
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data, {"output": "5\n\nExit code: 0", "exit_code": 0})
 
     @patch("account.views.urlopen")
     def test_code_execution_rejects_unsupported_language(self, mocked_urlopen):

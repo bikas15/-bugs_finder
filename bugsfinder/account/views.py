@@ -1,3 +1,5 @@
+import gzip
+import io
 import json
 import logging
 import re
@@ -429,6 +431,17 @@ class CodeExecutionView(APIView):
             logger.exception("Could not reach the TIO code execution service.")
             return Response(
                 {"detail": "Could not reach the code execution service."},
+                status=status.HTTP_502_BAD_GATEWAY,
+            )
+
+        try:
+            if provider_output.startswith(b"\x1f\x8b"):
+                with gzip.GzipFile(fileobj=io.BytesIO(provider_output)) as stream:
+                    provider_output = stream.read(100001)
+        except (EOFError, OSError, zlib.error):
+            logger.warning("TIO returned invalid gzip output.")
+            return Response(
+                {"detail": "The code execution service returned invalid output."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
 

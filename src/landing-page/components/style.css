@@ -6,6 +6,27 @@
     }
 }
 
+.workspace-editor {
+    flex: 1;
+    min-width: 0;
+    margin-inline-start: 50px;
+}
+
+.workspace-editor-frame {
+    height: 80vh;
+    margin-block-start: 1rem;
+}
+
+@media (max-width: 1050px) {
+    .workspace-editor {
+        margin-inline: 1rem;
+    }
+
+    .workspace-editor-frame {
+        height: max(280px, 40vh);
+    }
+}
+
 .editor-container{
     @media (max-width: 1050px) {
         width: 95vw !important;
