@@ -289,29 +289,45 @@ class CodeAnalysisView(APIView):
                 "maxOutputTokens": 2000,
             },
         }
-        provider_request = Request(
-            "https://generativelanguage.googleapis.com/v1beta/models/"
-            f"{settings.GEMINI_MODEL}:generateContent",
-            data=json.dumps(payload).encode("utf-8"),
-            headers={
-                "Content-Type": "application/json",
-                "x-goog-api-key": settings.GEMINI_API_KEY,
-            },
-            method="POST",
-        )
+        def request_analysis(model):
+            provider_request = Request(
+                "https://generativelanguage.googleapis.com/v1beta/models/"
+                f"{model}:generateContent",
+                data=json.dumps(payload).encode("utf-8"),
+                headers={
+                    "Content-Type": "application/json",
+                    "x-goog-api-key": settings.GEMINI_API_KEY,
+                },
+                method="POST",
+            )
+            with urlopen(provider_request, timeout=13) as provider_response:
+                return json.loads(provider_response.read().decode("utf-8"))
 
         try:
-            with urlopen(provider_request, timeout=30) as provider_response:
-                provider_payload = json.loads(
-                    provider_response.read().decode("utf-8")
+            try:
+                provider_payload = request_analysis(settings.GEMINI_MODEL)
+            except HTTPError as error:
+                fallback = settings.GEMINI_FALLBACK_MODEL
+                if error.code != 503 or not fallback or fallback == settings.GEMINI_MODEL:
+                    raise
+                logger.warning(
+                    "Gemini model %s unavailable, trying %s.",
+                    settings.GEMINI_MODEL,
+                    fallback,
                 )
+                provider_payload = request_analysis(fallback)
         except HTTPError as error:
             logger.warning("Gemini returned HTTP %s during code analysis.", error.code)
+            if error.code == 503:
+                return Response(
+                    {"detail": "AI analysis is temporarily unavailable. Try again shortly."},
+                    status=status.HTTP_503_SERVICE_UNAVAILABLE,
+                )
             return Response(
                 {"detail": "The code analysis provider rejected the request."},
                 status=status.HTTP_502_BAD_GATEWAY,
             )
-        except URLError:
+        except (URLError, OSError):
             logger.exception("Could not reach the Gemini code analysis provider.")
             return Response(
                 {"detail": "Could not reach the code analysis provider."},

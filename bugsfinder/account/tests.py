@@ -4,6 +4,7 @@ import os
 import zlib
 from io import StringIO
 from unittest.mock import Mock, patch
+from urllib.error import HTTPError
 
 from django.contrib.auth.tokens import default_token_generator
 from django.test import override_settings
@@ -128,6 +129,34 @@ class AccountAndReportApiTests(APITestCase):
         provider_request = mocked_urlopen.call_args.args[0]
         self.assertNotIn("test-key", provider_request.full_url)
         self.assertEqual(provider_request.get_header("X-goog-api-key"), "test-key")
+
+    @patch("account.views.urlopen")
+    @override_settings(
+        GEMINI_API_KEY="test-key",
+        GEMINI_MODEL="primary-model",
+        GEMINI_FALLBACK_MODEL="fallback-model",
+    )
+    def test_analysis_uses_fallback_after_provider_unavailable(self, mocked_urlopen):
+        provider_response = Mock()
+        provider_response.read.return_value = json.dumps(
+            {"candidates": [{"content": {"parts": [{"text": "Analysis complete."}]}}]}
+        ).encode("utf-8")
+        fallback_response = mocked_urlopen.return_value
+        fallback_response.__enter__.return_value = provider_response
+        mocked_urlopen.side_effect = [
+            HTTPError("", 503, "Service Unavailable", {}, None),
+            fallback_response,
+        ]
+
+        response = self.client.post(
+            reverse("code_analysis"), {"prompt": "Analyze this sample."}, format="json"
+        )
+
+        self.assertEqual(response.status_code, 200)
+        self.assertEqual(response.data["response"], "Analysis complete.")
+        requests = [call.args[0] for call in mocked_urlopen.call_args_list]
+        self.assertIn("/primary-model:generateContent", requests[0].full_url)
+        self.assertIn("/fallback-model:generateContent", requests[1].full_url)
 
     @patch("account.views.urlopen")
     def test_code_execution_uses_sandboxed_runner(self, mocked_urlopen):
