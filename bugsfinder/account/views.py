@@ -306,9 +306,13 @@ class CodeAnalysisView(APIView):
         try:
             try:
                 provider_payload = request_analysis(settings.GEMINI_MODEL)
-            except HTTPError as error:
+            except (HTTPError, TimeoutError) as error:
                 fallback = settings.GEMINI_FALLBACK_MODEL
-                if error.code != 503 or not fallback or fallback == settings.GEMINI_MODEL:
+                if (
+                    isinstance(error, HTTPError) and error.code != 503
+                    or not fallback
+                    or fallback == settings.GEMINI_MODEL
+                ):
                     raise
                 logger.warning(
                     "Gemini model %s unavailable, trying %s.",
