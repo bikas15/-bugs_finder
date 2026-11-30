@@ -286,9 +286,6 @@ class CodeAnalysisView(APIView):
         payload = {
             "contents": [{"parts": [{"text": prompt}]}],
             "generationConfig": {
-                "temperature": 0.5,
-                "topP": 1,
-                "topK": 40,
                 "maxOutputTokens": 2000,
             },
         }
